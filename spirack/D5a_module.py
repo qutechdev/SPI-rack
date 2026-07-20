@@ -67,7 +67,7 @@ class D5a_module(object):
         self.spi_rack = spi_rack
         self.module = module
         self._num_dacs = num_dacs
-        self.spans = [np.nan]*self._num_dacs
+        self.span = [np.nan]*self._num_dacs
         self.voltages = [np.nan]*self._num_dacs
 
         for i in range(self._num_dacs):
@@ -108,7 +108,7 @@ class D5a_module(object):
         if DAC not in range(self._num_dacs):
             raise ValueError('D5a module {} [change_span_update]: DAC {} does not exist.'.format(self.module, DAC))
 
-        self.spans[DAC] = span
+        self.span[DAC] = span
 
         # Determine which DAC in IC by checking even/uneven
         address = (DAC%2)<<1
@@ -148,7 +148,7 @@ class D5a_module(object):
         if DAC not in range(self._num_dacs):
             raise ValueError('D5a module {} [change_span]: DAC {} does not exist.'.format(self.module, DAC))
 
-        self.spans[DAC] = span
+        self.span[DAC] = span
 
         # Determine which DAC in IC by checking even/uneven
         address = (DAC%2)<<1
@@ -254,6 +254,34 @@ class D5a_module(object):
         # send data via controller
         self.spi_rack.write_data(self.module, DAC_ic, LTC2758_MODE, LTC2758_SPEED, data)
 
+    def update_multiple_this_is_a_test(self, DAC1, DAC2):
+        """Updates the output of the DAC to the written value
+
+        Updates the output of the DAC when called. Neccessary after using
+        change_value or change_span when wanting to update the DAC.
+
+        Args:
+            DAC (int: 0-15): DAC inside the module of which to update
+        """
+        if DAC not in range(self._num_dacs):
+            raise ValueError('D5a module {} [update]: DAC {} does not exist.'.format(self.module, DAC))
+
+        # Determine which DAC in IC by checking even/uneven
+        address = (DAC%2)<<1
+
+        # Update DAC to given span/value
+        command = 0b0100
+        b1 = (command<<4) | address
+        b2 = 0
+        b3 = 0
+        b4 = 0
+        data = bytearray([b1, b2, b3, b4])
+
+        # Determine in which IC the DAC is, for SPI chip select
+        DAC_ic = DAC//2
+        # send data via controller
+        self.spi_rack.write_data(self.module, DAC_ic, LTC2758_MODE, LTC2758_SPEED, data)
+
     def set_voltage(self, DAC, voltage):
         """Sets the DAC output voltage and updates the DAC output
 
@@ -272,27 +300,27 @@ class D5a_module(object):
 
         step = self.get_stepsize(DAC)
 
-        if self.spans[DAC] == D5a_module.range_4V_uni:
+        if self.span[DAC] == D5a_module.range_4V_uni:
             bit_value = int(round(voltage / step))
             self.voltages[DAC] = bit_value * step
             maxV = 4.0
             minV = 0.0
-        elif self.spans[DAC] == D5a_module.range_4V_bi:
+        elif self.span[DAC] == D5a_module.range_4V_bi:
             bit_value = int(round((voltage + 4.0) / step))
             self.voltages[DAC] = (bit_value * step) - 4.0
             maxV = 4.0
             minV = -4.0
-        if self.spans[DAC] == D5a_module.range_8V_uni:
+        if self.span[DAC] == D5a_module.range_8V_uni:
             bit_value = int(round(voltage / step))
             self.voltages[DAC] = bit_value * step
             maxV = 8.0
             minV = 0.0
-        elif self.spans[DAC] == D5a_module.range_8V_bi:
+        elif self.span[DAC] == D5a_module.range_8V_bi:
             bit_value = int(round((voltage + 8.0) / step))
             self.voltages[DAC] = (bit_value * step) - 8.0
             maxV = 8.0
             minV = -8.0
-        elif self.spans[DAC] == D5a_module.range_2V_bi:
+        elif self.span[DAC] == D5a_module.range_2V_bi:
             bit_value = int(round((voltage + 2.0) / step))
             self.voltages[DAC] = (bit_value * step) - 2.0
             maxV = 2.0
@@ -331,13 +359,13 @@ class D5a_module(object):
         if DAC not in range(self._num_dacs):
             raise ValueError('D5a module {} [get_stepsize]: DAC {} does not exist.'.format(self.module, DAC))
 
-        if self.spans[DAC] == D5a_module.range_4V_uni:
+        if self.span[DAC] == D5a_module.range_4V_uni:
             return 4.0/(2**18)
-        elif (self.spans[DAC] == D5a_module.range_4V_bi or self.spans[DAC] == D5a_module.range_8V_uni):
+        elif (self.span[DAC] == D5a_module.range_4V_bi or self.span[DAC] == D5a_module.range_8V_uni):
             return 8.0/(2**18)
-        elif self.spans[DAC] == D5a_module.range_8V_bi:
+        elif self.span[DAC] == D5a_module.range_8V_bi:
             return 16.0/(2**18)
-        elif self.spans[DAC] == D5a_module.range_2V_bi:
+        elif self.span[DAC] == D5a_module.range_2V_bi:
             return 4.0/(2**18)
         else:
             raise ValueError("Span for DAC ",DAC," is not a valid value. The span is currently set to ".self.span[DAC],".")
@@ -389,7 +417,7 @@ class D5a_module(object):
             raise ValueError("Span {} should not be used. Accepted values are: {}".format(span, [0, 1, 2, 3, 4]))
 
         self.voltages[DAC] = voltage
-        self.spans[DAC] = span
+        self.span[DAC] = span
         
         return [voltage, span]
 
